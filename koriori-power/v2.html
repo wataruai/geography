@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>気象シミュレータ：コリオリの力</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0b1121;
+            --panel-bg: #111827;
+            --accent-cyan: #06b6d4;
+            --accent-orange: #f97316;
+            --grid-color: rgba(255, 255, 255, 0.05);
+        }
+        body { 
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: var(--bg-dark);
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        .font-mono { font-family: 'Orbitron', sans-serif; }
+        
+        .radar-panel {
+            background: rgba(17, 24, 39, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        /* スライダーデザイン */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: var(--accent-cyan);
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 0 10px var(--accent-cyan);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 2px;
+        }
+
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    </style>
+</head>
+<body class="h-screen flex flex-col md:flex-row">
+
+    <!-- コントロールパネル (左側) -->
+    <aside class="w-full md:w-96 radar-panel flex flex-col z-10 border-r border-slate-700 overflow-y-auto h-full relative">
+        <div class="p-6">
+            <div class="flex items-center gap-3 mb-6 border-b border-slate-700 pb-4">
+                <div class="w-3 h-3 rounded-full bg-cyan-500 animate-pulse"></div>
+                <h1 class="text-xl font-bold tracking-wider text-white">CORIOLIS<span class="font-mono text-cyan-400 ml-2">SIM v2.0</span></h1>
+            </div>
+
+            <!-- 解説セクション -->
+            <div class="bg-slate-800/50 p-4 rounded-lg mb-6 text-sm leading-relaxed border border-slate-700">
+                <span class="text-cyan-400 font-bold block mb-2">💡 気象学的な「なぜ？」</span>
+                風は本来、気圧の高い(H)から低い(L)へ真っ直ぐ吹こうとします。しかし、地球が自転しているため、見かけ上風が曲がってしまいます。これを<span class="text-orange-400 font-bold">コリオリの力</span>と呼びます。
+            </div>
+
+            <!-- コントロール -->
+            <div class="space-y-6">
+                <div>
+                    <label class="flex justify-between text-sm font-bold text-slate-300 mb-2">
+                        <span>🌍 地球の自転スピード</span>
+                        <span id="speedValueDisplay" class="font-mono text-cyan-400">Normal</span>
+                    </label>
+                    <input type="range" id="rotationSpeed" min="0" max="10" value="5" step="0.1">
+                    <p class="text-xs text-slate-500 mt-2">スライダーを0にすると自転が止まり、風が真っ直ぐ(H→L)吹くのが確認できます。</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btnWesterlies" class="bg-slate-800 hover:bg-slate-700 border border-orange-500/50 text-orange-400 py-3 rounded-lg transition-all font-bold text-sm shadow-[0_0_15px_rgba(249,115,22,0.1)] active:scale-95">
+                        ↗️ 偏西風 発生
+                    </button>
+                    <button id="btnTradeWinds" class="bg-slate-800 hover:bg-slate-700 border border-cyan-500/50 text-cyan-400 py-3 rounded-lg transition-all font-bold text-sm shadow-[0_0_15px_rgba(6,182,212,0.1)] active:scale-95">
+                        ↙️ 貿易風 発生
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="continuousMode" class="w-4 h-4 accent-cyan-500" checked>
+                    <label for="continuousMode" class="text-sm font-bold text-slate-300 cursor-pointer">風を連続で発生させる (流線表示)</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- リアルタイム ベクトル解析パネル -->
+        <div class="mt-auto p-6 bg-slate-900/80 border-t border-slate-700">
+            <h3 class="text-xs font-mono text-slate-400 mb-3 tracking-widest uppercase">Live Vector Analysis</h3>
+            <div id="vectorAnalysis" class="space-y-4 opacity-50 transition-opacity duration-300">
+                <div class="text-xs text-slate-300 mb-2 text-center" id="analysisTitle">風を発生させてください</div>
+                
+                <!-- 慣性ベクトル -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="text-orange-400 font-bold">風の東向き慣性 (出発地の速さ)</span>
+                        <span id="valInertia" class="font-mono">--</span>
+                    </div>
+                    <div class="h-2 bg-slate-800 rounded overflow-hidden">
+                        <div id="barInertia" class="h-full bg-orange-500 transition-all duration-100" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- 地面ベクトル -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="text-cyan-400 font-bold">現在地の地面の東向き速さ</span>
+                        <span id="valGround" class="font-mono">--</span>
+                    </div>
+                    <div class="h-2 bg-slate-800 rounded overflow-hidden">
+                        <div id="barGround" class="h-full bg-cyan-500 transition-all duration-100" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- 差分（コリオリの力） -->
+                <div class="pt-2 border-t border-slate-700">
+                    <div class="text-sm font-bold text-center" id="conclusionText">
+                        風の動きを監視中...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- メインキャンバス (右側) -->
+    <main class="flex-1 relative bg-[var(--bg-dark)] cursor-crosshair">
+        <!-- 背景のグリッド（静的） -->
+        <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSA0MCAwIEwgMCAwIDAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsIDI1NSwgMjU1LCAwLjA1KSIgc3Ryb2tlLXdpZHRoPSIxIi8+PC9wYXR0ZXJuPjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJ1cmwoI2dyaWQpIi8+PC9zdmc+')] pointer-events-none"></div>
+        
+        <canvas id="simCanvas" class="w-full h-full block"></canvas>
+    </main>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // キャンバスのリサイズ対応
+        function resize() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // 気圧帯のY座標設定 (画面高さに対する比率)
+        let Y_SUB_ARCTIC, Y_MID_LAT, Y_EQUATOR;
+        function updateZones() {
+            Y_SUB_ARCTIC = canvas.height * 0.2; // 亜寒帯低圧帯 (L)
+            Y_MID_LAT = canvas.height * 0.5;    // 中緯度高圧帯 (H)
+            Y_EQUATOR = canvas.height * 0.8;    // 赤道低圧帯 (L)
+        }
+
+        // コントロールUI
+        const speedSlider = document.getElementById('rotationSpeed');
+        const speedDisplay = document.getElementById('speedValueDisplay');
+        const isContinuous = document.getElementById('continuousMode');
+        
+        // ベクトル解析UI
+        const vectorPanel = document.getElementById('vectorAnalysis');
+        const analysisTitle = document.getElementById('analysisTitle');
+        const barInertia = document.getElementById('barInertia');
+        const barGround = document.getElementById('barGround');
+        const valInertia = document.getElementById('valInertia');
+        const valGround = document.getElementById('valGround');
+        const conclusionText = document.getElementById('conclusionText');
+
+        let particles = [];
+        let groundDots = [];
+        let globalTime = 0;
+        let activeAnalysisType = null; // 'westerlies' or 'trade'
+
+        // 地面のドット初期化
+        for(let i=0; i<300; i++) {
+            groundDots.push({
+                x: Math.random(), // 0~1の相対座標
+                y: Math.random()
+            });
+        }
+
+        // 緯度に基づく自転スピードの計算 (V = Vmax * cosθ)
+        function getEarthSpeed(y) {
+            const maxSpeed = parseFloat(speedSlider.value);
+            // 赤道を緯度0度、画面上端を緯度90度とみなす
+            let latRatio = (Y_EQUATOR - y) / Y_EQUATOR;
+            latRatio = Math.max(0, Math.min(1, latRatio)); // 0(赤道) ~ 1(極)
+            const latRad = latRatio * (Math.PI / 2);
+            return maxSpeed * Math.cos(latRad);
+        }
+
+        // 風のクラス
+        class WindParticle {
+            constructor(isWesterlies) {
+                this.isWesterlies = isWesterlies;
+                // 出発地点を中緯度高圧帯の少しばらけさせた位置に
+                this.y = Y_MID_LAT + (Math.random() * 20 - 10);
+                this.x = Math.random() * canvas.width;
+                
+                // 目的地のY座標
+                this.targetY = isWesterlies ? Y_SUB_ARCTIC : Y_EQUATOR;
+                
+                // 気圧傾度力による南北への速度 (一定)
+                this.vy = isWesterlies ? -1.5 : 1.5;
+                
+                // 出発地点の自転速度を「慣性」として記憶！
+                this.inertiaVx = getEarthSpeed(this.y);
+                
+                this.history = [];
+                this.active = true;
+                this.color = isWesterlies ? 'rgba(249, 115, 22, 1)' : 'rgba(6, 182, 212, 1)';
+            }
+
+            update() {
+                if (!this.active) return;
+                this.y += this.vy;
+                
+                // 【コアロジック】
+                // 現在地の地面のスピードを計算
+                const currentGroundVx = getEarthSpeed(this.y);
+                
+                // 風の持つ東向き慣性 - 地面の東向きスピード = 地面から見た相対的なズレ
+                const relativeVx = this.inertiaVx - currentGroundVx;
+                this.x += relativeVx;
+
+                // 画面端のループ
+                if (this.x > canvas.width) this.x -= canvas.width;
+                if (this.x < 0) this.x += canvas.width;
+
+                this.history.push({x: this.x, y: this.y});
+                if (this.history.length > 40) this.history.shift(); // 軌跡の長さ
+
+                // 目的地に到達したら消去
+                if ((this.vy < 0 && this.y <= this.targetY) || (this.vy > 0 && this.y >= this.targetY)) {
+                    this.active = false;
+                }
+            }
+
+            draw(ctx) {
+                if (this.history.length < 2) return;
+                
+                // 軌跡の描画 (流線っぽく)
+                ctx.beginPath();
+                ctx.moveTo(this.history[0].x, this.history[0].y);
+                for (let i = 1; i < this.history.length; i++) {
+                    // 画面を跨いだ時の線のジャンプを防ぐ
+                    if (Math.abs(this.history[i].x - this.history[i-1].x) > canvas.width / 2) {
+                        ctx.moveTo(this.history[i].x, this.history[i].y);
+                        continue;
+                    }
+                    ctx.lineTo(this.history[i].x, this.history[i].y);
+                }
+                
+                // フェードアウト効果
+                const alpha = this.active ? 0.6 : 0;
+                ctx.strokeStyle = this.color.replace('1)', `${alpha})`);
+                ctx.lineWidth = 3;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                // 先頭のドット
+                if (this.active) {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+                    ctx.fillStyle = this.color;
+                    ctx.fill();
+                    // 光彩
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = this.color;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            }
+        }
+
+        // イベントリスナー
+        speedSlider.addEventListener('input', (e) => {
+            const v = parseFloat(e.target.value);
+            if (v === 0) speedDisplay.textContent = "STOP (自転停止)";
+            else if (v < 3) speedDisplay.textContent = "Slow";
+            else if (v > 7) speedDisplay.textContent = "Fast";
+            else speedDisplay.textContent = "Normal";
+        });
+
+        document.getElementById('btnWesterlies').addEventListener('click', () => {
+            for(let i=0; i<5; i++) particles.push(new WindParticle(true));
+            activeAnalysisType = 'westerlies';
+        });
+
+        document.getElementById('btnTradeWinds').addEventListener('click', () => {
+            for(let i=0; i<5; i++) particles.push(new WindParticle(false));
+            activeAnalysisType = 'trade';
+        });
+
+        // ゾーンの背景描画 (気象レーダー風)
+        function drawZone(y, label, type, isEquator = false) {
+            const h = 80;
+            const startY = y - h/2;
+            
+            // ゾーンの背景グラデーション
+            const gradient = ctx.createLinearGradient(0, startY, 0, startY + h);
+            gradient.addColorStop(0, 'rgba(255,255,255,0)');
+            if (type === 'H') gradient.addColorStop(0.5, 'rgba(59, 130, 246, 0.1)'); // Blue for High
+            else gradient.addColorStop(0.5, 'rgba(239, 68, 68, 0.1)'); // Red for Low
+            gradient.addColorStop(1, 'rgba(255,255,255,0)');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, startY, canvas.width, h);
+
+            // 中心線
+            ctx.strokeStyle = isEquator ? 'rgba(255, 255, 255, 0.3)' : 'rgba(255, 255, 255, 0.1)';
+            if (isEquator) ctx.setLineDash([10, 10]);
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(canvas.width, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // ラベルと気圧アイコン
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.font = 'bold 16px "Noto Sans JP"';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, 60, y);
+
+            // H / L アイコン
+            ctx.font = 'bold 24px "Orbitron"';
+            ctx.fillStyle = type === 'H' ? '#3b82f6' : '#ef4444';
+            ctx.fillText(type, 30, y);
+        }
+
+        // ベクトル解析パネルの更新
+        function updateVectorAnalysis() {
+            if (!activeAnalysisType || parseFloat(speedSlider.value) === 0) {
+                vectorPanel.classList.add('opacity-30');
+                analysisTitle.textContent = "待機中 (自転停止中)";
+                barInertia.style.width = '0%';
+                barGround.style.width = '0%';
+                valInertia.textContent = '--';
+                valGround.textContent = '--';
+                conclusionText.textContent = '風は真っ直ぐ(南北に)吹きます';
+                conclusionText.className = "text-sm font-bold text-center text-slate-400";
+                return;
+            }
+
+            vectorPanel.classList.remove('opacity-30');
+            vectorPanel.classList.remove('opacity-50');
+            
+            // 代表的な数値を計算して表示
+            const maxS = parseFloat(speedSlider.value);
+            const inertiaS = getEarthSpeed(Y_MID_LAT);
+            let groundS, labelTitle;
+
+            if (activeAnalysisType === 'westerlies') {
+                groundS = getEarthSpeed(Y_SUB_ARCTIC);
+                labelTitle = "偏西風 (中緯度 → 亜寒帯)";
+            } else {
+                groundS = getEarthSpeed(Y_EQUATOR);
+                labelTitle = "貿易風 (中緯度 → 赤道)";
+            }
+
+            analysisTitle.textContent = `【分析中】 ${labelTitle}`;
+            
+            // ゲージのパーセンテージ (最大速度に対する比率)
+            barInertia.style.width = `${(inertiaS / maxS) * 100}%`;
+            barGround.style.width = `${(groundS / maxS) * 100}%`;
+            
+            valInertia.textContent = inertiaS.toFixed(1);
+            valGround.textContent = groundS.toFixed(1);
+
+            if (inertiaS > groundS) {
+                conclusionText.innerHTML = `風の勢い ＞ 地面<br><span class="text-orange-400 text-lg">地面を追い越し 右(東)へ！</span>`;
+                conclusionText.className = "text-sm font-bold text-center mt-2";
+            } else if (inertiaS < groundS) {
+                conclusionText.innerHTML = `風の勢い ＜ 地面<br><span class="text-cyan-400 text-lg">地面に置いていかれ 西(進行方向右)へ！</span>`;
+                conclusionText.className = "text-sm font-bold text-center mt-2";
+            } else {
+                conclusionText.textContent = "差分なし (真っ直ぐ進む)";
+            }
+        }
+
+        // メインアニメーションループ
+        function animate() {
+            updateZones(); // リサイズ対応
+            globalTime++;
+
+            // キャンバスのクリア (残像効果なしでスッキリ描画)
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. 気圧帯の描画
+            drawZone(Y_SUB_ARCTIC, '亜寒帯低圧帯', 'L');
+            drawZone(Y_MID_LAT, '中緯度高圧帯', 'H');
+            drawZone(Y_EQUATOR, '赤道低圧帯 (熱帯収束帯)', 'L', true);
+
+            // 2. 地面(自転)の動きの可視化 (星/ドットのスクロール)
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+            groundDots.forEach(dot => {
+                const actualY = dot.y * canvas.height;
+                const speed = getEarthSpeed(actualY);
+                dot.x += speed / canvas.width; // 相対座標で更新
+                if (dot.x > 1) dot.x -= 1;
+                
+                // 動いている様子を線で表現 (モーションブラー風)
+                ctx.beginPath();
+                ctx.arc(dot.x * canvas.width, actualY, 1, 0, Math.PI*2);
+                ctx.fill();
+            });
+
+            // 3. 連続モードの場合、ランダムに風を発生
+            if (isContinuous.checked) {
+                if (globalTime % 15 === 0) {
+                    particles.push(new WindParticle(true)); // 偏西風
+                    particles.push(new WindParticle(false)); // 貿易風
+                    
+                    // UI更新用に最後に発生した方をセット
+                    if(!activeAnalysisType) activeAnalysisType = 'westerlies';
+                }
+            }
+
+            // 4. 風パーティクルの更新と描画
+            // 描画モードを合成(光らせる)
+            ctx.globalCompositeOperation = 'screen';
+            
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.update();
+                p.draw(ctx);
+                // 完全に消えた履歴のパーティクルを配列から削除
+                if (!p.active && p.history.length === 0) {
+                    particles.splice(i, 1);
+                } else if (!p.active) {
+                    p.history.shift(); // 徐々に消える
+                }
+            }
+            
+            ctx.globalCompositeOperation = 'source-over';
+
+            // UIパネルの更新 (毎フレーム行うと重いので間引くか、適宜)
+            if (globalTime % 10 === 0) updateVectorAnalysis();
+
+            requestAnimationFrame(animate);
+        }
+
+        // 起動
+        animate();
+    </script>
+</body>
+</html>
