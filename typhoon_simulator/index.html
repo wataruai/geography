@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台風・サイクロン風向変化シミュレーター（地学基礎）</title>
+<style>
+  :root {
+    --bg: #eef4fa;
+    --panel: #ffffff;
+    --border: #d4e0ec;
+    --text: #162638;
+    --muted: #5a7086;
+    --accent: #0b66c3;
+    --accent-soft: #e6f1fc;
+    --danger: #d9383a;
+    --danger-soft: #fdeaea;
+    --safe: #1f78c1;
+    --safe-soft: #e7f3fc;
+    --vec-spin: #0f9d58;
+    --vec-move: #8e24aa;
+    --vec-total: #0b57d0;
+    --shadow: 0 4px 16px rgba(22, 38, 56, 0.08);
+    --radius: 14px;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0b3c6e 0%, #0f5fa8 100%);
+    color: #fff;
+    padding: 14px 20px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  }
+
+  .header-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  header h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .subtitle {
+    font-size: 0.82rem;
+    opacity: 0.88;
+    margin-top: 2px;
+  }
+
+  .hemi-toggle {
+    display: inline-flex;
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .hemi-btn {
+    border: none;
+    background: transparent;
+    color: #eaf3ff;
+    font-weight: 700;
+    font-size: 0.9rem;
+    padding: 8px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .hemi-btn.active {
+    background: #ffffff;
+    color: #0b3c6e;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  }
+
+  main {
+    max-width: 1360px;
+    margin: 16px auto 24px;
+    padding: 0 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.38fr) minmax(340px, 0.92fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 14px;
+  }
+
+  .map-card {
+    padding: 12px;
+  }
+
+  .map-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .chip {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid #c6dcf4;
+  }
+
+  .chip.danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: #f3c4c4;
+  }
+
+  .chip.safe {
+    background: var(--safe-soft);
+    color: var(--safe);
+    border-color: #bddbf5;
+  }
+
+  .hint-text {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #bfd3e7;
+    background: #dcedfa;
+    touch-action: none;
+  }
+
+  #simCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: default;
+  }
+
+  .playback-bar {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 0.86rem;
+    font-weight: 600;
+    padding: 7px 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+  }
+
+  .btn:hover {
+    background: #f3f8fd;
+    border-color: #a9c4e0;
+  }
+
+  .btn:active {
+    transform: translateY(1px);
+  }
+
+  .btn.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  .btn.primary:hover {
+    background: #0855a4;
+  }
+
+  .btn.small {
+    padding: 5px 10px;
+    font-size: 0.8rem;
+  }
+
+  .btn.active-preset {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .timeline-wrap {
+    flex: 1;
+    min-width: 180px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .timeline-wrap input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+  }
+
+  .time-label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    white-space: nowrap;
+    min-width: 58px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .preset-row {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .preset-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .preset-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+
+  .toggles-row {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.82rem;
+    color: #2f4358;
+  }
+
+  .toggle-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .toggle-item input {
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .legend-bar {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #f5f9fd;
+    border: 1px solid #e1ebf5;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.78rem;
+    color: #3a5066;
+  }
+
+  .legend-dot {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+
+  /* Right panel */
+  .side-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .section-title {
+    margin: 0 0 10px;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #0f3a66;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .stat-box {
+    background: #f4f8fc;
+    border: 1px solid #dce7f2;
+    border-radius: 10px;
+    padding: 9px 10px;
+    text-align: center;
+  }
+
+  .stat-label {
+    font-size: 0.74rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .stat-value {
+    font-size: 1.18rem;
+    font-weight: 800;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+    color: #0d3257;
+  }
+
+  .stat-sub {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  .pattern-banner {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: #eef5fc;
+    border-left: 4px solid var(--accent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+  }
+
+  .pattern-banner.cw {
+    background: #fff5e8;
+    border-left-color: #d97706;
+  }
+
+  .pattern-banner.ccw {
+    background: #edf9f3;
+    border-left-color: #0f9d58;
+  }
+
+  .pattern-banner.flip {
+    background: #fef0f0;
+    border-left-color: #d9383a;
+  }
+
+  .pattern-main {
+    font-weight: 800;
+    font-size: 0.94rem;
+  }
+
+  .compass-layout {
+    display: grid;
+    grid-template-columns: 164px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+
+  #compassCanvas {
+    width: 164px;
+    height: 164px;
+    display: block;
+    margin: 0 auto;
+  }
+
+  .history-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.82rem;
+  }
+
+  .step-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+    border-radius: 7px;
+    background: #f5f8fc;
+    border: 1px solid #e2eaf3;
+  }
+
+  .step-item.current {
+    background: #e6f1fc;
+    border-color: #7ab3eb;
+    font-weight: 700;
+  }
+
+  .step-label {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .graph-wrap {
+    position: relative;
+    width: 100%;
+    height: 158px;
+  }
+
+  #graphCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 8px;
+    background: #f8fbff;
+    border: 1px solid #dde8f3;
+    cursor: pointer;
+  }
+
+  .sliders-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .slider-row {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr) 62px;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.82rem;
+  }
+
+  .slider-row input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+
+  .slider-val {
+    text-align: right;
+    font-weight: 700;
+    color: #0d3257;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .insight-box {
+    background: #f7fafd;
+    border: 1px solid #d7e4f1;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.83rem;
+    color: #22354a;
+  }
+
+  .insight-box p {
+    margin: 0 0 6px;
+  }
+
+  .insight-box p:last-child {
+    margin-bottom: 0;
+  }
+
+  .insight-highlight {
+    font-weight: 700;
+    color: #0b4f94;
+  }
+
+  @media (max-width: 1020px) {
+    main {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .compass-layout {
+      grid-template-columns: 1fr;
+    }
+    .stats-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .stats-grid .stat-box:last-child {
+      grid-column: span 2;
+    }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>🌀 台風・サイクロン 風向変化シミュレーター</h1>
+      <div class="subtitle">高校「地学基礎」対応 ― 渦の向き・風向変化（時計回り／反時計回り）・危険半円を体感しよう</div>
+    </div>
+    <div class="hemi-toggle" role="tablist" aria-label="半球の選択">
+      <button type="button" class="hemi-btn active" id="btnNorth" data-hemi="north">北半球 Ver.（台風）</button>
+      <button type="button" class="hemi-btn" id="btnSouth" data-hemi="south">南半球 Ver.（サイクロン）</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Left: Interactive Map -->
+  <section class="card map-card">
+    <div class="map-toolbar">
+      <div class="badge-row">
+        <span class="chip" id="spinBadge">反時計回りに吹き込む</span>
+        <span class="chip danger" id="sideBadge">進行方向の右側（危険半円）</span>
+      </div>
+      <div class="hint-text">📍 赤い観測地点はドラッグして自由に移動できます</div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="simCanvas"></canvas>
+    </div>
+
+    <div class="playback-bar">
+      <button type="button" class="btn primary" id="playPauseBtn">▶ 再生</button>
+      <button type="button" class="btn" id="resetBtn">↺ 最初から</button>
+      <div class="timeline-wrap">
+        <input type="range" id="progressSlider" min="-1" max="1" step="0.005" value="-0.85" aria-label="台風の進路上の位置">
+        <span class="time-label" id="timeLabel">接近中</span>
+      </div>
+    </div>
+
+    <div class="preset-row">
+      <div class="preset-group">
+        <span class="preset-label">観測地点プリセット（進行方向基準）：</span>
+        <button type="button" class="btn small" id="presetLeft">左側通過</button>
+        <button type="button" class="btn small" id="presetCenter">直撃（目を通過）</button>
+        <button type="button" class="btn small active-preset" id="presetRight">右側通過</button>
+      </div>
+      <div class="preset-group">
+        <span class="preset-label">進路：</span>
+        <button type="button" class="btn small" data-heading="0">北上</button>
+        <button type="button" class="btn small" data-heading="35">北北東</button>
+        <button type="button" class="btn small" data-heading="180">南下</button>
+      </div>
+    </div>
+
+    <div class="toggles-row">
+      <label class="toggle-item"><input type="checkbox" id="chkSemicircle" checked> 危険／可航半円を表示</label>
+      <label class="toggle-item"><input type="checkbox" id="chkParticles" checked> 風の流れ（粒子）</label>
+      <label class="toggle-item"><input type="checkbox" id="chkVectorDecomp" checked> ベクトル分解を表示</label>
+      <label class="toggle-item"><input type="checkbox" id="chkWindFrom" checked> 風向（吹いてくる方角）を表示</label>
+      <label class="toggle-item"><input type="checkbox" id="chkGridVectors"> 周囲の風向ベクトル</label>
+    </div>
+
+    <div class="legend-bar">
+      <span><i class="legend-dot" style="background:rgba(217,56,58,0.45)"></i>危険半円（強風）</span>
+      <span><i class="legend-dot" style="background:rgba(31,120,193,0.38)"></i>可航半円</span>
+      <span><i class="legend-dot" style="background:var(--vec-spin)"></i>旋回風</span>
+      <span><i class="legend-dot" style="background:var(--vec-move)"></i>台風の移動速度</span>
+      <span><i class="legend-dot" style="background:var(--vec-total)"></i>合成風（吹いていく向き）</span>
+      <span><i class="legend-dot" style="background:#d9383a"></i>風向（吹いてくる向き）</span>
+    </div>
+  </section>
+
+  <!-- Right: Telemetry & Learning Panel -->
+  <aside class="side-stack">
+    <!-- Live Data -->
+    <section class="card">
+      <h2 class="section-title">
+        <span>観測地点のリアルタイムデータ</span>
+        <span style="font-size:0.76rem;font-weight:600;color:var(--muted)" id="relativePosText">台風から見た位置: 北東</span>
+      </h2>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">風向（吹いてくる）</div>
+          <div class="stat-value" id="statWindDir">東北東</div>
+          <div class="stat-sub" id="statWindDeg">68°</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">風速</div>
+          <div class="stat-value" id="statWindSpeed">18.2</div>
+          <div class="stat-sub">m/s</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">気圧</div>
+          <div class="stat-value" id="statPressure">998</div>
+          <div class="stat-sub">hPa</div>
+        </div>
+      </div>
+
+      <div class="pattern-banner cw" id="patternBanner">
+        <div>
+          <div style="font-size:0.74rem;color:var(--muted)">通過全体を通した風向の変化</div>
+          <div class="pattern-main" id="patternText">時計回りに変化（↻）</div>
+        </div>
+        <div style="text-align:right;font-size:0.76rem;color:var(--muted)" id="patternAngle">累積 +96°</div>
+      </div>
+    </section>
+
+    <!-- Compass / Wind history -->
+    <section class="card">
+      <h2 class="section-title">
+        <span>風向の変化コンパス（矢印は吹いてくる方角）</span>
+        <span style="font-size:0.74rem;font-weight:600;color:var(--muted)">矢羽・軌跡表示</span>
+      </h2>
+      <div class="compass-layout">
+        <canvas id="compassCanvas" width="328" height="328"></canvas>
+        <div class="history-steps" id="historySteps"></div>
+      </div>
+    </section>
+
+    <!-- Graphs -->
+    <section class="card">
+      <h2 class="section-title">
+        <span>気圧と風速の変化（クリックで時点移動）</span>
+        <span style="font-size:0.74rem;font-weight:600;color:var(--muted)">青: 風速 / 橙: 気圧</span>
+      </h2>
+      <div class="graph-wrap">
+        <canvas id="graphCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- Parameter Sliders -->
+    <section class="card">
+      <h2 class="section-title"><span>気象パラメータ調整</span></h2>
+      <div class="sliders-grid">
+        <label class="slider-row">
+          <span>進行方位角</span>
+          <input type="range" id="headingSlider" min="0" max="359" step="1" value="0">
+          <span class="slider-val" id="headingVal">0° (北)</span>
+        </label>
+        <label class="slider-row">
+          <span>台風の移動速度</span>
+          <input type="range" id="speedSlider" min="0" max="80" step="1" value="36">
+          <span class="slider-val" id="speedVal">36 km/h</span>
+        </label>
+        <label class="slider-row">
+          <span>吹き込み角度</span>
+          <input type="range" id="inflowSlider" min="0" max="45" step="1" value="25">
+          <span class="slider-val" id="inflowVal">25°</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Dynamic Learning Note -->
+    <section class="card">
+      <h2 class="section-title"><span>地学基礎ポイント解説</span></h2>
+      <div class="insight-box" id="insightBox"></div>
+    </section>
+  </aside>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  // ====== 定数・方位ヘルパー ======
+  const COMPASS_16 = [
+    "北", "北北東", "北東", "東北東",
+    "東", "東南東", "南東", "南南東",
+    "南", "南南西", "南西", "西南西",
+    "西", "西北西", "北西", "北北西"
+  ];
+
+  const COMPASS_8 = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
+
+  const degToRad = (d) => (d * Math.PI) / 180;
+  const radToDeg = (r) => (r * 180) / Math.PI;
+  const normalizeDeg = (d) => ((d % 360) + 360) % 360;
+
+  function shortestAngleDelta(fromDeg, toDeg) {
+    let diff = normalizeDeg(toDeg - fromDeg);
+    if (diff > 180) diff -= 360;
+    return diff;
+  }
+
+  function degToCompass16(deg) {
+    const idx = Math.round(normalizeDeg(deg) / 22.5) % 16;
+    return COMPASS_16[idx];
+  }
+
+  function degToCompass8(deg) {
+    const idx = Math.round(normalizeDeg(deg) / 45) % 8;
+    return COMPASS_8[idx];
+  }
+
+  // 地理ベクトル (e=東正, n=北正) から方位角 (北=0, 東=90, 南=180, 西=270)
+  function vecToBearingDeg(e, n) {
+    return normalizeDeg(radToDeg(Math.atan2(e, n)));
+  }
+
+  // 方位角から単位地理ベクトル
+  function bearingToVec(deg) {
+    const r = degToRad(deg);
+    return { e: Math.sin(r), n: Math.cos(r) };
+  }
+
+  // ====== シミュレーション状態 ======
+  const WORLD_W = 800;
+  const WORLD_H = 600;
+  const PATH_HALF_LEN = 235;
+  const EYE_RADIUS = 20;
+  const MAX_WIND_RADIUS = 58;
+  const V_MAX = 42; // m/s (旋回最大風速)
+  const P_CENTER = 945; // hPa
+  const P_ENV = 1013;   // hPa
+  const R_PRESSURE = 68;
+
+  const state = {
+    hemisphere: "north", // "north" | "south"
+    headingDeg: 0,       // 0=北上, 180=南下
+    typhoonSpeedKmh: 36,
+    inflowDeg: 25,
+    progress: -0.85,     // -1.0 ~ +1.0
+    playing: false,
+    // 観測地点（地理座標：原点=マップ中心）
+    obs: { e: 86, n: 0 },
+    showSemicircle: true,
+    showParticles: true,
+    showVectorDecomp: true,
+    showWindFrom: true,
+    showGridVectors: false,
+    draggingObs: false,
+    draggingGraph: false,
+    spinPhase: 0,
+    activePreset: "right"
+  };
+
+  // 風の流れパーティクル（台風中心からの相対極座標で管理すると自然で軽い）
+  const particles = [];
+  const PARTICLE_COUNT = 155;
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    particles.push({
+      angle: Math.random() * Math.PI * 2,
+      radius: 26 + Math.random() * 265,
+      speedFactor: 0.75 + Math.random() * 0.55,
+      life: Math.random()
+    });
+  }
+
+  // ====== DOM参照 ======
+  const simCanvas = document.getElementById("simCanvas");
+  const simCtx = simCanvas.getContext("2d");
+  const compassCanvas = document.getElementById("compassCanvas");
+  const compassCtx = compassCanvas.getContext("2d");
+  const graphCanvas = document.getElementById("graphCanvas");
+  const graphCtx = graphCanvas.getContext("2d");
+
+  const btnNorth = document.getElementById("btnNorth");
+  const btnSouth = document.getElementById("btnSouth");
+  const playPauseBtn = document.getElementById("playPauseBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const progressSlider = document.getElementById("progressSlider");
+  const timeLabel = document.getElementById("timeLabel");
+
+  const presetLeft = document.getElementById("presetLeft");
+  const presetCenter = document.getElementById("presetCenter");
+  const presetRight = document.getElementById("presetRight");
+
+  const headingSlider = document.getElementById("headingSlider");
+  const speedSlider = document.getElementById("speedSlider");
+  const inflowSlider = document.getElementById("inflowSlider");
+  const headingVal = document.getElementById("headingVal");
+  const speedVal = document.getElementById("speedVal");
+  const inflowVal = document.getElementById("inflowVal");
+
+  const chkSemicircle = document.getElementById("chkSemicircle");
+  const chkParticles = document.getElementById("chkParticles");
+  const chkVectorDecomp = document.getElementById("chkVectorDecomp");
+  const chkWindFrom = document.getElementById("chkWindFrom");
+  const chkGridVectors = document.getElementById("chkGridVectors");
+
+  const spinBadge = document.getElementById("spinBadge");
+  const sideBadge = document.getElementById("sideBadge");
+  const relativePosText = document.getElementById("relativePosText");
+  const statWindDir = document.getElementById("statWindDir");
+  const statWindDeg = document.getElementById("statWindDeg");
+  const statWindSpeed = document.getElementById("statWindSpeed");
+  const statPressure = document.getElementById("statPressure");
+  const patternBanner = document.getElementById("patternBanner");
+  const patternText = document.getElementById("patternText");
+  const patternAngle = document.getElementById("patternAngle");
+  const historySteps = document.getElementById("historySteps");
+  const insightBox = document.getElementById("insightBox");
+
+  // ====== 物理モデル計算 ======
+  function getTyphoonCenter(progress = state.progress) {
+    const h = bearingToVec(state.headingDeg);
+    return {
+      e: h.e * progress * PATH_HALF_LEN,
+      n: h.n * progress * PATH_HALF_LEN
+    };
+  }
+
+  // 進行方向に対する左右単位ベクトル（右側が +1）
+  function getRightNormal(headingDeg = state.headingDeg) {
+    return bearingToVec(headingDeg + 90);
+  }
+
+  // 任意地点 (e, n) における台風中心 (te, tn) での物理量
+  function computeFieldAt(e, n, progress = state.progress) {
+    const center = getTyphoonCenter(progress);
+    const de = e - center.e;
+    const dn = n - center.n;
+    const r = Math.hypot(de, dn);
+
+    // 気圧
+    const pressure = P_ENV - (P_ENV - P_CENTER) / Math.sqrt(1 + (r / R_PRESSURE) ** 2);
+
+    // 旋回風速プロファイル（目で急減し、最大風速半径でピーク、外側へ緩やかに減衰）
+    let vRot = 0;
+    if (r < 0.001) {
+      vRot = 0;
+    } else if (r < MAX_WIND_RADIUS) {
+      vRot = V_MAX * Math.pow(r / MAX_WIND_RADIUS, 1.35);
+    } else {
+      vRot = V_MAX * Math.pow(MAX_WIND_RADIUS / r, 0.7);
+    }
+
+    // 単位外向きベクトル & 接線ベクトル
+    let urE = 0, urN = 0, utE = 0, utN = 0;
+    if (r >= 0.001) {
+      urE = de / r;
+      urN = dn / r;
+      if (state.hemisphere === "north") {
+        // 反時計回り
+        utE = -urN;
+        utN = urE;
+      } else {
+        // 時計回り
+        utE = urN;
+        utN = -urE;
+      }
+    }
+
+    const alpha = degToRad(state.inflowDeg);
+    const uwE = Math.cos(alpha) * utE - Math.sin(alpha) * urE;
+    const uwN = Math.cos(alpha) * utN - Math.sin(alpha) * urN;
+
+    const spinE = vRot * uwE;
+    const spinN = vRot * uwN;
+
+    // 台風の移動速度ベクトル（外縁へ向かうほど減衰、目の中でも弱める）
+    const moveMs = state.typhoonSpeedKmh / 3.6;
+    const hVec = bearingToVec(state.headingDeg);
+    const outerAtten = Math.exp(-Math.pow(r / (MAX_WIND_RADIUS * 3.7), 2));
+    const eyeAtten = r < EYE_RADIUS * 1.1 ? Math.pow(r / (EYE_RADIUS * 1.1), 1.6) : 1;
+    const moveFactor = outerAtten * eyeAtten;
+    const moveE = moveMs * moveFactor * hVec.e;
+    const moveN = moveMs * moveFactor * hVec.n;
+
+    const totalE = spinE + moveE;
+    const totalN = spinN + moveN;
+    const speed = Math.hypot(totalE, totalN);
+
+    // 風向（風が吹いてくる方角＝逆ベクトルの方位角）
+    const windFromDeg = speed < 0.05 ? 0 : vecToBearingDeg(-totalE, -totalN);
+    const windToDeg = speed < 0.05 ? 0 : vecToBearingDeg(totalE, totalN);
+
+    // 進行方向に対して左右どちらか（正＝右、負＝左）
+    const rNorm = getRightNormal(state.headingDeg);
+    const crossOffset = de * rNorm.e + dn * rNorm.n;
+
+    return {
+      center,
+      r,
+      de,
+      dn,
+      pressure,
+      spin: { e: spinE, n: spinN },
+      move: { e: moveE, n: moveN },
+      total: { e: totalE, n: totalN },
+      speed,
+      windFromDeg,
+      windToDeg,
+      crossOffset
+    };
+  }
+
+  // 通過全体 (-1 ~ +1) のサンプリングデータ
+  function computeTrajectoryProfile(samples = 120) {
+    const arr = [];
+    for (let i = 0; i <= samples; i++) {
+      const p = -1 + (2 * i) / samples;
+      const f = computeFieldAt(state.obs.e, state.obs.n, p);
+      arr.push({ p, ...f });
+    }
+    // 累積風向変化角
+    let sumDelta = 0;
+    let minR = Infinity;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i].r < minR) minR = arr[i].r;
+      if (i > 0 && arr[i].speed > 1.0 && arr[i - 1].speed > 1.0) {
+        sumDelta += shortestAngleDelta(arr[i - 1].windFromDeg, arr[i].windFromDeg);
+      }
+    }
+    return { samples: arr, sumDelta, minR };
+  }
+
+  // 観測地点の「進行方向に対して右側か左側か」を判定
+  function getObsSideInfo() {
+    const rNorm = getRightNormal(state.headingDeg);
+    const signedDist = state.obs.e * rNorm.e + state.obs.n * rNorm.n;
+    const isDirect = Math.abs(signedDist) < 12;
+    const isRight = signedDist > 0;
+    // 北半球：右=危険半円, 左=可航半円 / 南半球：左=危険半円, 右=可航半円
+    const isDangerous = state.hemisphere === "north" ? isRight : !isRight;
+    return { signedDist, isDirect, isRight, isDangerous };
+  }
+
+  // ====== 座標変換 ======
+  function geoToCanvas(e, n, scaleX = 1, scaleY = 1) {
+    return {
+      x: (WORLD_W / 2 + e) * scaleX,
+      y: (WORLD_H / 2 - n) * scaleY
+    };
+  }
+
+  function canvasToGeo(x, y, rect) {
+    const wx = ((x - rect.left) / rect.width) * WORLD_W;
+    const wy = ((y - rect.top) / rect.height) * WORLD_H;
+    return {
+      e: Math.max(-WORLD_W / 2 + 24, Math.min(WORLD_W / 2 - 24, wx - WORLD_W / 2)),
+      n: Math.max(-WORLD_H / 2 + 24, Math.min(WORLD_H / 2 - 24, WORLD_H / 2 - wy))
+    };
+  }
+
+  // ====== 矢印描画ヘルパー ======
+  function drawArrow(ctx, x1, y1, x2, y2, color, lineWidth = 3, headLen = 10, dashed = false) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 3) return;
+    const angle = Math.atan2(dy, dx);
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = "round";
+    if (dashed) ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const actualHead = Math.min(headLen, len * 0.45);
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - actualHead * Math.cos(angle - Math.PI / 6), y2 - actualHead * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(x2 - actualHead * Math.cos(angle + Math.PI / 6), y2 - actualHead * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 天気図風の矢羽（風向から中心へ向けて引く）
+  function drawWindBarb(ctx, cx, cy, windFromDeg, speedMs, color = "#102a43") {
+    if (speedMs < 1.5) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    const r = degToRad(windFromDeg);
+    // 画面上の「吹いてくる方向」単位ベクトル
+    const ux = Math.sin(r);
+    const uy = -Math.cos(r);
+    // 羽を生やす側（北半球＝時計回り90°、南半球＝反対側が国際慣例）
+    const side = state.hemisphere === "north" ? 1 : -1;
+    const px = -uy * side;
+    const py = ux * side;
+
+    const len = 34;
+    const ex = cx + ux * len;
+    const ey = cy + uy * len;
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+
+    // 簡易羽本数（風速に応じて1〜4本程度、強い場合は旗風力記号も）
+    let remaining = Math.round(speedMs / 2.5); // 2.5m/s ≒ 約5kt
+    let pos = len;
+    while (remaining >= 10 && pos > 12) {
+      const bx1 = cx + ux * pos;
+      const by1 = cy + uy * pos;
+      const bx2 = cx + ux * (pos - 7);
+      const by2 = cy + uy * (pos - 7);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(bx1, by1);
+      ctx.lineTo(bx1 + px * 11 + ux * 2, by1 + py * 11 + uy * 2);
+      ctx.lineTo(bx2, by2);
+      ctx.closePath();
+      ctx.fill();
+      pos -= 9;
+      remaining -= 10;
+    }
+
+    while (remaining >= 2 && pos > 10) {
+      const bx = cx + ux * pos;
+      const by = cy + uy * pos;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + px * 11 + ux * 2.5, by + py * 11 + uy * 2.5);
+      ctx.stroke();
+      pos -= 5.5;
+      remaining -= 2;
+    }
+    if (remaining === 1 && pos > 6) {
+      const bx = cx + ux * pos;
+      const by = cy + uy * pos;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + px * 6 + ux * 1.4, by + py * 6 + uy * 1.4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ====== Canvas解像度同期 ======
+  function resizeCanvasToDisplay(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    return { dpr, rect };
+  }
+
+  // ====== メインマップ描画 ======
+  function drawSimMap(dt) {
+    const { dpr } = resizeCanvasToDisplay(simCanvas);
+    const ctx = simCtx;
+    const sx = simCanvas.width / WORLD_W;
+    const sy = simCanvas.height / WORLD_H;
+
+    ctx.save();
+    ctx.clearRect(0, 0, simCanvas.width, simCanvas.height);
+
+    // 1. 海面グラデーション
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, simCanvas.height);
+    bgGrad.addColorStop(0, "#cfe6f8");
+    bgGrad.addColorStop(1, "#e5f2fb");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, simCanvas.width, simCanvas.height);
+
+    // 2. 経緯線グリッド
+    ctx.save();
+    ctx.strokeStyle = "rgba(42, 92, 140, 0.14)";
+    ctx.lineWidth = 1 * dpr;
+    for (let e = -350; e <= 350; e += 50) {
+      const p1 = geoToCanvas(e, -WORLD_H / 2, sx, sy);
+      const p2 = geoToCanvas(e, WORLD_H / 2, sx, sy);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    for (let n = -250; n <= 250; n += 50) {
+      const p1 = geoToCanvas(-WORLD_W / 2, n, sx, sy);
+      const p2 = geoToCanvas(WORLD_W / 2, n, sx, sy);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. 方位ローズ（右上）
+    drawMiniNorthArrow(ctx, simCanvas.width - 42 * sx, 44 * sy, 22 * sx, dpr);
+
+    // 4. 台風の進路ライン
+    const pStart = getTyphoonCenter(-1);
+    const pEnd = getTyphoonCenter(1);
+    const cStart = geoToCanvas(pStart.e, pStart.n, sx, sy);
+    const cEnd = geoToCanvas(pEnd.e, pEnd.n, sx, sy);
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(180, 52, 52, 0.55)";
+    ctx.lineWidth = 2.5 * sx;
+    ctx.setLineDash([9 * sx, 6 * sx]);
+    ctx.beginPath();
+    ctx.moveTo(cStart.x, cStart.y);
+    ctx.lineTo(cEnd.x, cEnd.y);
+    ctx.stroke();
+    ctx.restore();
+
+    // 進路の先端矢印
+    const endLead = getTyphoonCenter(1.12);
+    const cEndLead = geoToCanvas(endLead.e, endLead.n, sx, sy);
+    drawArrow(ctx, cEnd.x, cEnd.y, cEndLead.x, cEndLead.y, "rgba(180, 52, 52, 0.85)", 3 * sx, 13 * sx);
+
+    // 台風中心
+    const centerGeo = getTyphoonCenter(state.progress);
+    const centerPt = geoToCanvas(centerGeo.e, centerGeo.n, sx, sy);
+
+    // 5. 危険半円・可航半円オーバーレイ
+    if (state.showSemicircle) {
+      const semiR = 230 * sx;
+      const headRad = degToRad(state.headingDeg - 90); // Canvas角 (0=+x, 時計回り)
+      const rightStart = headRad;
+      const rightEnd = headRad + Math.PI;
+      const leftStart = headRad + Math.PI;
+      const leftEnd = headRad + Math.PI * 2;
+
+      const dangerIsRight = state.hemisphere === "north";
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(centerPt.x, centerPt.y);
+      ctx.arc(centerPt.x, centerPt.y, semiR, rightStart, rightEnd);
+      ctx.closePath();
+      ctx.fillStyle = dangerIsRight ? "rgba(217, 56, 58, 0.14)" : "rgba(31, 120, 193, 0.13)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(centerPt.x, centerPt.y);
+      ctx.arc(centerPt.x, centerPt.y, semiR, leftStart, leftEnd);
+      ctx.closePath();
+      ctx.fillStyle = dangerIsRight ? "rgba(31, 120, 193, 0.13)" : "rgba(217, 56, 58, 0.14)";
+      ctx.fill();
+
+      // ラベル
+      const rLabelVec = bearingToVec(state.headingDeg + 90);
+      const lLabelVec = bearingToVec(state.headingDeg - 90);
+      const rPos = geoToCanvas(centerGeo.e + rLabelVec.e * 155, centerGeo.n + rLabelVec.n * 155, sx, sy);
+      const lPos = geoToCanvas(centerGeo.e + lLabelVec.e * 155, centerGeo.n + lLabelVec.n * 155, sx, sy);
+
+      ctx.font = `700 ${13 * sx}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      ctx.fillStyle = dangerIsRight ? "rgba(180, 35, 35, 0.85)" : "rgba(16, 95, 160, 0.85)";
+      ctx.fillText(dangerIsRight ? "危険半円" : "可航半円", rPos.x, rPos.y);
+
+      ctx.fillStyle = dangerIsRight ? "rgba(16, 95, 160, 0.85)" : "rgba(180, 35, 35, 0.85)";
+      ctx.fillText(dangerIsRight ? "可航半円" : "危険半円", lPos.x, lPos.y);
+      ctx.restore();
+    }
+
+    // 6. 等圧線
+    const isobarLevels = [960, 976, 990, 1000, 1006];
+    ctx.save();
+    for (const pLevel of isobarLevels) {
+      const ratio = (P_ENV - P_CENTER) / (P_ENV - pLevel);
+      if (ratio <= 1) continue;
+      const radiusGeo = R_PRESSURE * Math.sqrt(ratio * ratio - 1);
+      if (radiusGeo > 310) continue;
+      ctx.strokeStyle = "rgba(25, 65, 108, 0.32)";
+      ctx.lineWidth = (pLevel === 1000 || pLevel === 960 ? 1.8 : 1.1) * sx;
+      ctx.beginPath();
+      ctx.arc(centerPt.x, centerPt.y, radiusGeo * sx, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (radiusGeo > 34 && radiusGeo < 260) {
+        ctx.font = `600 ${10 * sx}px sans-serif`;
+        ctx.fillStyle = "rgba(25, 65, 108, 0.65)";
+        ctx.textAlign = "center";
+        ctx.fillText(`${pLevel}`, centerPt.x, centerPt.y - radiusGeo * sx + 11 * sx);
+      }
+    }
+    ctx.restore();
+
+    // 7. 回転する雲スパイラル
+    const spinSign = state.hemisphere === "north" ? -1 : 1; // Canvas角: 反時計回りが負
+    state.spinPhase += dt * 1.15 * spinSign;
+    drawCloudSpiral(ctx, centerPt.x, centerPt.y, sx, spinSign);
+
+    // 8. 周囲の風向ベクトルグリッド
+    if (state.showGridVectors) {
+      ctx.save();
+      for (let e = -300; e <= 300; e += 75) {
+        for (let n = -225; n <= 225; n += 75) {
+          const f = computeFieldAt(e, n, state.progress);
+          if (f.r < 28 || f.speed < 2) continue;
+          const pt = geoToCanvas(e, n, sx, sy);
+          const len = Math.min(28, Math.max(10, f.speed * 0.65)) * sx;
+          const ux = f.total.e / f.speed;
+          const uy = -f.total.n / f.speed;
+          drawArrow(
+            ctx,
+            pt.x - ux * len * 0.4,
+            pt.y - uy * len * 0.4,
+            pt.x + ux * len * 0.6,
+            pt.y + uy * len * 0.6,
+            "rgba(15, 75, 145, 0.45)",
+            1.7 * sx,
+            6 * sx
+          );
+        }
+      }
+      ctx.restore();
+    }
+
+    // 9. 流れる風の粒子
+    if (state.showParticles) {
+      updateAndDrawParticles(ctx, centerGeo, dt, sx, sy);
+    }
+
+    // 10. 台風の目とラベル
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.strokeStyle = "#b93030";
+    ctx.lineWidth = 2.6 * sx;
+    ctx.beginPath();
+    ctx.arc(centerPt.x, centerPt.y, EYE_RADIUS * 0.56 * sx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#b93030";
+    ctx.font = `800 ${11 * sx}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("L", centerPt.x, centerPt.y + 0.5 * sx);
+    ctx.restore();
+
+    // 11. 観測地点と風ベクトル
+    const obsField = computeFieldAt(state.obs.e, state.obs.n, state.progress);
+    const obsPt = geoToCanvas(state.obs.e, state.obs.n, sx, sy);
+    const vecScale = 2.15 * sx;
+
+    // 観測地点での風ベクトル分解
+    if (state.showVectorDecomp) {
+      const spinEnd = {
+        x: obsPt.x + obsField.spin.e * vecScale,
+        y: obsPt.y - obsField.spin.n * vecScale
+      };
+      const moveEnd = {
+        x: obsPt.x + obsField.move.e * vecScale,
+        y: obsPt.y - obsField.move.n * vecScale
+      };
+      const totalEnd = {
+        x: obsPt.x + obsField.total.e * vecScale,
+        y: obsPt.y - obsField.total.n * vecScale
+      };
+
+      // 平行四辺形の補助破線
+      ctx.save();
+      ctx.strokeStyle = "rgba(90, 112, 134, 0.4)";
+      ctx.lineWidth = 1.2 * sx;
+      ctx.setLineDash([4 * sx, 4 * sx]);
+      ctx.beginPath();
+      ctx.moveTo(spinEnd.x, spinEnd.y);
+      ctx.lineTo(totalEnd.x, totalEnd.y);
+      ctx.moveTo(moveEnd.x, moveEnd.y);
+      ctx.lineTo(totalEnd.x, totalEnd.y);
+      ctx.stroke();
+      ctx.restore();
+
+      drawArrow(ctx, obsPt.x, obsPt.y, spinEnd.x, spinEnd.y, "#0f9d58", 2.8 * sx, 9 * sx);
+      if (Math.hypot(obsField.move.e, obsField.move.n) > 0.6) {
+        drawArrow(ctx, obsPt.x, obsPt.y, moveEnd.x, moveEnd.y, "#8e24aa", 2.8 * sx, 9 * sx);
+      }
+    }
+
+    // 合成風（吹いていく向き）
+    if (obsField.speed >= 0.8) {
+      const totalEnd = {
+        x: obsPt.x + obsField.total.e * vecScale,
+        y: obsPt.y - obsField.total.n * vecScale
+      };
+      drawArrow(ctx, obsPt.x, obsPt.y, totalEnd.x, totalEnd.y, "#0b57d0", 4 * sx, 12 * sx);
+    }
+
+    // 風向（吹いてくる方角）
+    if (state.showWindFrom && obsField.speed >= 0.8) {
+      const fromRad = degToRad(obsField.windFromDeg);
+      const dist = 54 * sx;
+      const startX = obsPt.x + Math.sin(fromRad) * dist;
+      const startY = obsPt.y - Math.cos(fromRad) * dist;
+      drawArrow(ctx, startX, startY, obsPt.x + Math.sin(fromRad) * 14 * sx, obsPt.y - Math.cos(fromRad) * 14 * sx, "#d9383a", 2.6 * sx, 9 * sx, true);
+
+      // 風向バッジ
+      const lblX = obsPt.x + Math.sin(fromRad) * (dist + 18 * sx);
+      const lblY = obsPt.y - Math.cos(fromRad) * (dist + 14 * sx);
+      const txt = `${degToCompass16(obsField.windFromDeg)}の風`;
+      ctx.save();
+      ctx.font = `700 ${11.5 * sx}px sans-serif`;
+      const tw = ctx.measureText(txt).width + 12 * sx;
+      const th = 20 * sx;
+      const bx = Math.max(4, Math.min(simCanvas.width - tw - 4, lblX - tw / 2));
+      const by = Math.max(4, Math.min(simCanvas.height - th - 4, lblY - th / 2));
+      ctx.fillStyle = "rgba(217, 56, 58, 0.94)";
+      roundRect(ctx, bx, by, tw, th, 6 * sx);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(txt, bx + tw / 2, by + th / 2);
+      ctx.restore();
+    }
+
+    // 観測地点ピン本体
+    ctx.save();
+    ctx.fillStyle = "rgba(217, 56, 58, 0.2)";
+    ctx.beginPath();
+    ctx.arc(obsPt.x, obsPt.y, 17 * sx, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#d9383a";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3 * sx;
+    ctx.beginPath();
+    ctx.arc(obsPt.x, obsPt.y, 8.5 * sx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // ピンラベル
+    ctx.font = `700 ${11 * sx}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#162638";
+    ctx.fillText("観測地点", obsPt.x, obsPt.y + 26 * sx);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawCloudSpiral(ctx, cx, cy, sx, spinSign) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(state.spinPhase);
+
+    const arms = 3;
+    for (let a = 0; a < arms; a++) {
+      const baseAngle = (a * Math.PI * 2) / arms;
+      ctx.beginPath();
+      for (let t = 0; t <= 42; t++) {
+        const u = t / 42;
+        const radius = (18 + u * 165) * sx;
+        // 渦の巻き方向：北半球は中心から外へ時計回りに伸びる（風が反時計回りに吹き込む）
+        const theta = baseAngle - spinSign * u * 2.55;
+        const x = Math.cos(theta) * radius;
+        const y = Math.sin(theta) * radius;
+        if (t === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.lineWidth = 22 * sx;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+      ctx.lineWidth = 10 * sx;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function updateAndDrawParticles(ctx, centerGeo, dt, sx, sy) {
+    const spinSign = state.hemisphere === "north" ? 1 : -1;
+    const inflowRad = degToRad(state.inflowDeg);
+
+    ctx.save();
+    ctx.lineCap = "round";
+
+    for (const p of particles) {
+      const prevE = centerGeo.e + Math.cos(p.angle) * p.radius;
+      const prevN = centerGeo.n + Math.sin(p.angle) * p.radius;
+
+      // 速度に応じた角速度と内向き速度
+      const vRot = p.radius < MAX_WIND_RADIUS
+        ? V_MAX * Math.pow(p.radius / MAX_WIND_RADIUS, 1.35)
+        : V_MAX * Math.pow(MAX_WIND_RADIUS / p.radius, 0.7);
+      const speedPx = (vRot * 1.45 * p.speedFactor);
+      const omega = (speedPx / Math.max(18, p.radius)) * spinSign;
+      const radialSpeed = -speedPx * Math.sin(inflowRad) * 0.65;
+
+      p.angle += omega * dt;
+      p.radius += radialSpeed * dt;
+      p.life += dt * 0.35;
+
+      if (p.radius < EYE_RADIUS * 0.9 || p.radius > 295 || p.life > 1) {
+        p.angle = Math.random() * Math.PI * 2;
+        p.radius = 75 + Math.random() * 215;
+        p.life = 0;
+        continue;
+      }
+
+      const currE = centerGeo.e + Math.cos(p.angle) * p.radius;
+      const currN = centerGeo.n + Math.sin(p.angle) * p.radius;
+
+      const a = geoToCanvas(prevE, prevN, sx, sy);
+      const b = geoToCanvas(currE, currN, sx, sy);
+
+      const alpha = Math.sin(p.life * Math.PI) * 0.55;
+      ctx.strokeStyle = `rgba(11, 87, 168, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1.65 * sx;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawMiniNorthArrow(ctx, cx, cy, r, dpr) {
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.strokeStyle = "#9ab3cc";
+    ctx.lineWidth = 1.2 * dpr;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 北向きの三角
+    ctx.fillStyle = "#d9383a";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 0.78);
+    ctx.lineTo(cx - r * 0.28, cy + r * 0.12);
+    ctx.lineTo(cx + r * 0.28, cy + r * 0.12);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#0f3a66";
+    ctx.font = `800 ${r * 0.52}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("N", cx, cy + r * 0.45);
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // ====== コンパス（風向変化の軌跡）描画 ======
+  function drawCompass(currentField, trajectory) {
+    const ctx = compassCtx;
+    const W = compassCanvas.width;
+    const H = compassCanvas.height;
+    const cx = W / 2;
+    const cy = H / 2;
+    const R = 122;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // 外円背景
+    ctx.fillStyle = "#f6faff";
+    ctx.strokeStyle = "#cbdceb";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 十字線
+    ctx.strokeStyle = "#dce8f4";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - R, cy);
+    ctx.lineTo(cx + R, cy);
+    ctx.moveTo(cx, cy - R);
+    ctx.lineTo(cx, cy + R);
+    ctx.stroke();
+
+    // 8方位ラベル
+    ctx.font = "700 21px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const labels = [
+      { t: "北", a: 0, c: "#d9383a" },
+      { t: "東", a: 90, c: "#3c546b" },
+      { t: "南", a: 180, c: "#3c546b" },
+      { t: "西", a: 270, c: "#3c546b" }
+    ];
+    for (const lb of labels) {
+      const r = degToRad(lb.a);
+      ctx.fillStyle = lb.c;
+      ctx.fillText(lb.t, cx + Math.sin(r) * (R + 22), cy - Math.cos(r) * (R + 22));
+    }
+
+    // 軌跡リング（全通過範囲：薄い線）
+    const samples = trajectory.samples;
+    ctx.save();
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    for (let i = 1; i < samples.length; i++) {
+      const s0 = samples[i - 1];
+      const s1 = samples[i];
+      if (s0.speed < 1.2 || s1.speed < 1.2) continue;
+      if (Math.abs(shortestAngleDelta(s0.windFromDeg, s1.windFromDeg)) > 60) continue;
+
+      const r0 = degToRad(s0.windFromDeg);
+      const r1 = degToRad(s1.windFromDeg);
+      const isPast = s1.p <= state.progress;
+      ctx.strokeStyle = isPast
+        ? (trajectory.sumDelta >= 0 ? "rgba(217, 119, 6, 0.85)" : "rgba(15, 157, 88, 0.85)")
+        : "rgba(148, 173, 198, 0.45)";
+      const ringR = R - 18;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.sin(r0) * ringR, cy - Math.cos(r0) * ringR);
+      ctx.lineTo(cx + Math.sin(r1) * ringR, cy - Math.cos(r1) * ringR);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 開始点・終了点ドット
+    const first = samples[0];
+    const last = samples[samples.length - 1];
+    if (first.speed >= 1) {
+      const fr = degToRad(first.windFromDeg);
+      ctx.fillStyle = "#5a7086";
+      ctx.beginPath();
+      ctx.arc(cx + Math.sin(fr) * (R - 18), cy - Math.cos(fr) * (R - 18), 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (last.speed >= 1) {
+      const lr = degToRad(last.windFromDeg);
+      ctx.fillStyle = "#0f3a66";
+      ctx.beginPath();
+      ctx.arc(cx + Math.sin(lr) * (R - 18), cy - Math.cos(lr) * (R - 18), 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 現在の風向を示す矢羽（中心から吹いてくる方角へ）
+    drawWindBarb(ctx, cx, cy, currentField.windFromDeg, currentField.speed, "#0d3257");
+    // 矢羽を拡大描画せず見やすく赤い指針も添える
+    if (currentField.speed >= 0.8) {
+      const cr = degToRad(currentField.windFromDeg);
+      ctx.fillStyle = "#d9383a";
+      ctx.beginPath();
+      ctx.arc(cx + Math.sin(cr) * (R - 18), cy - Math.cos(cr) * (R - 18), 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // 中心ドット
+    ctx.fillStyle = "#d9383a";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ====== 気圧・風速グラフ描画 ======
+  function drawGraph(trajectory) {
+    const { dpr } = resizeCanvasToDisplay(graphCanvas);
+    const ctx = graphCtx;
+    const W = graphCanvas.width;
+    const H = graphCanvas.height;
+    const padL = 40 * dpr;
+    const padR = 44 * dpr;
+    const padT = 16 * dpr;
+    const padB = 26 * dpr;
+    const pw = W - padL - padR;
+    const ph = H - padT - padB;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // 水平グリッド
+    ctx.strokeStyle = "#e0ebf5";
+    ctx.lineWidth = 1 * dpr;
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (ph * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(W - padR, y);
+      ctx.stroke();
+    }
+
+    const samples = trajectory.samples;
+    const maxWindScale = 65; // m/s
+    const pMin = 940;
+    const pMax = 1020;
+
+    // 軸ラベル
+    ctx.font = `600 ${10 * dpr}px sans-serif`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#0b57d0";
+    ctx.fillText(`${maxWindScale}`, padL - 5 * dpr, padT);
+    ctx.fillText("32", padL - 5 * dpr, padT + ph * 0.5);
+    ctx.fillText("0m/s", padL - 5 * dpr, padT + ph);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#d97706";
+    ctx.fillText(`${pMax}`, W - padR + 5 * dpr, padT);
+    ctx.fillText("980", W - padR + 5 * dpr, padT + ph * 0.5);
+    ctx.fillText(`${pMin}hPa`, W - padR + 5 * dpr, padT + ph);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#5a7086";
+    ctx.fillText("接近前", padL + pw * 0.08, H - 10 * dpr);
+    ctx.fillText("最接近", padL + pw * 0.5, H - 10 * dpr);
+    ctx.fillText("通過後", padL + pw * 0.92, H - 10 * dpr);
+
+    // 気圧曲線（橙）
+    ctx.beginPath();
+    for (let i = 0; i < samples.length; i++) {
+      const x = padL + ((samples[i].p + 1) / 2) * pw;
+      const y = padT + (1 - (samples[i].pressure - pMin) / (pMax - pMin)) * ph;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "#e68a00";
+    ctx.lineWidth = 2.4 * dpr;
+    ctx.stroke();
+
+    // 風速曲線（青）
+    ctx.beginPath();
+    for (let i = 0; i < samples.length; i++) {
+      const x = padL + ((samples[i].p + 1) / 2) * pw;
+      const y = padT + (1 - Math.min(samples[i].speed, maxWindScale) / maxWindScale) * ph;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "#0b57d0";
+    ctx.lineWidth = 2.6 * dpr;
+    ctx.stroke();
+
+    // 現在位置ライン
+    const cx = padL + ((state.progress + 1) / 2) * pw;
+    ctx.strokeStyle = "#d9383a";
+    ctx.lineWidth = 1.6 * dpr;
+    ctx.setLineDash([4 * dpr, 3 * dpr]);
+    ctx.beginPath();
+    ctx.moveTo(cx, padT);
+    ctx.lineTo(cx, padT + ph);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const curr = computeFieldAt(state.obs.e, state.obs.n, state.progress);
+    const wy = padT + (1 - Math.min(curr.speed, maxWindScale) / maxWindScale) * ph;
+    const py = padT + (1 - (curr.pressure - pMin) / (pMax - pMin)) * ph;
+
+    ctx.fillStyle = "#0b57d0";
+    ctx.beginPath();
+    ctx.arc(cx, wy, 4.5 * dpr, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#e68a00";
+    ctx.beginPath();
+    ctx.arc(cx, py, 4.5 * dpr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ====== UIテキスト更新 ======
+  function updateUI(currentField, trajectory) {
+    const side = getObsSideInfo();
+
+    // 半球バッジ
+    spinBadge.textContent = state.hemisphere === "north"
+      ? "北半球：反時計回りに吹き込む"
+      : "南半球：時計回りに吹き込む";
+
+    if (side.isDirect) {
+      sideBadge.textContent = "ほぼ直撃（台風の目を通過）";
+      sideBadge.className = "chip danger";
+    } else if (side.isDangerous) {
+      sideBadge.textContent = `進行方向の${side.isRight ? "右" : "左"}側（危険半円）`;
+      sideBadge.className = "chip danger";
+    } else {
+      sideBadge.textContent = `進行方向の${side.isRight ? "右" : "左"}側（可航半円）`;
+      sideBadge.className = "chip safe";
+    }
+
+    // 進捗ラベル
+    if (state.progress < -0.22) timeLabel.textContent = "接近中";
+    else if (state.progress <= 0.22) timeLabel.textContent = "最接近";
+    else timeLabel.textContent = "通過後";
+
+    // 台風から見た相対方位
+    const relDeg = vecToBearingDeg(currentField.de, currentField.dn);
+    relativePosText.textContent = currentField.r < EYE_RADIUS
+      ? "台風から見た位置: 目の中"
+      : `台風から見た位置: ${degToCompass8(relDeg)}`;
+
+    // 数値
+    if (currentField.speed < 0.8) {
+      statWindDir.textContent = "無風";
+      statWindDeg.textContent = "（目の中）";
+    } else {
+      statWindDir.textContent = degToCompass16(currentField.windFromDeg);
+      statWindDeg.textContent = `${Math.round(currentField.windFromDeg)}°`;
+    }
+    statWindSpeed.textContent = currentField.speed.toFixed(1);
+    statPressure.textContent = Math.round(currentField.pressure);
+
+    // 変化パターン判定
+    patternBanner.classList.remove("cw", "ccw", "flip");
+    const degRounded = Math.round(trajectory.sumDelta);
+    if (side.isDirect || trajectory.minR < EYE_RADIUS * 0.9) {
+      patternBanner.classList.add("flip");
+      patternText.textContent = "目の通過で弱まり、風向がほぼ反転（180°）";
+      patternAngle.textContent = `最接近距離 ${Math.round(trajectory.minR)}`;
+    } else if (trajectory.sumDelta > 15) {
+      patternBanner.classList.add("cw");
+      patternText.textContent = "時計回りに変化（↻）";
+      patternAngle.textContent = `累積 +${degRounded}°`;
+    } else if (trajectory.sumDelta < -15) {
+      patternBanner.classList.add("ccw");
+      patternText.textContent = "反時計回りに変化（↺）";
+      patternAngle.textContent = `累積 ${degRounded}°`;
+    } else {
+      patternText.textContent = "変化は小さい";
+      patternAngle.textContent = `累積 ${degRounded >= 0 ? "+" : ""}${degRounded}°`;
+    }
+
+    // ステップ履歴
+    const milestones = [
+      { label: "接近前", p: -0.82 },
+      { label: "接近中", p: -0.35 },
+      { label: "最接近", p: 0.0 },
+      { label: "遠ざかり", p: 0.35 },
+      { label: "通過後", p: 0.82 }
+    ];
+    let closestIdx = 0;
+    let closestDist = Infinity;
+    milestones.forEach((m, idx) => {
+      const d = Math.abs(state.progress - m.p);
+      if (d < closestDist) {
+        closestDist = d;
+        closestIdx = idx;
+      }
+    });
+
+    historySteps.innerHTML = milestones.map((m, idx) => {
+      const f = computeFieldAt(state.obs.e, state.obs.n, m.p);
+      const dirTxt = f.speed < 0.8 ? "無風" : `${degToCompass16(f.windFromDeg)}の風`;
+      return `<div class="step-item ${idx === closestIdx ? "current" : ""}">
+        <span class="step-label">${m.label}</span>
+        <span>${dirTxt} <span style="color:var(--muted);font-size:0.74rem">(${f.speed.toFixed(0)}m/s)</span></span>
+      </div>`;
+    }).join("");
+
+    // スライダー表示
+    headingVal.textContent = `${state.headingDeg}° (${degToCompass8(state.headingDeg)})`;
+    speedVal.textContent = `${state.typhoonSpeedKmh} km/h`;
+    inflowVal.textContent = `${state.inflowDeg}°`;
+
+    // 地学基礎ミニ解説
+    const hemiName = state.hemisphere === "north" ? "北半球（台風）" : "南半球（サイクロン）";
+    const swirl = state.hemisphere === "north" ? "反時計回り" : "時計回り";
+    const dangerSide = state.hemisphere === "north" ? "右側" : "左側";
+    const sideWord = side.isDirect
+      ? "ほぼ真上を通過するコース"
+      : `進行方向の<strong>${side.isRight ? "右側" : "左側"}</strong>`;
+    const turnWord = side.isDirect
+      ? "台風の目の中で一時的に風が弱まり、通過後に風向がほぼ反対向きへ変わります。"
+      : `風向は<strong>${trajectory.sumDelta >= 0 ? "時計回り" : "反時計回り"}</strong>に変化します。`;
+
+    insightBox.innerHTML = `
+      <p><span class="insight-highlight">${hemiName}</span>ではコリオリの力により、地上付近の風が中心へ<span class="insight-highlight">${swirl}</span>に吹き込みます。</p>
+      <p>いま観測地点は${sideWord}にあるため、${turnWord}</p>
+      <p>また${hemiName}では、旋回風と移動速度の向きが重なる<strong>進行方向の${dangerSide}</strong>が「危険半円」となり、風が強まります（ベクトル分解をONにして比較しよう）。</p>
+    `;
+  }
+
+  // ====== プリセット配置 ======
+  function applyPreset(mode) {
+    state.activePreset = mode;
+    const rNorm = getRightNormal(state.headingDeg);
+    const dist = 88;
+    if (mode === "right") {
+      state.obs = { e: rNorm.e * dist, n: rNorm.n * dist };
+    } else if (mode === "left") {
+      state.obs = { e: -rNorm.e * dist, n: -rNorm.n * dist };
+    } else {
+      state.obs = { e: 0, n: 0 };
+    }
+    presetLeft.classList.toggle("active-preset", mode === "left");
+    presetCenter.classList.toggle("active-preset", mode === "center");
+    presetRight.classList.toggle("active-preset", mode === "right");
+  }
+
+  function clearPresetHighlight() {
+    state.activePreset = null;
+    presetLeft.classList.remove("active-preset");
+    presetCenter.classList.remove("active-preset");
+    presetRight.classList.remove("active-preset");
+  }
+
+  // ====== イベントリスナー ======
+  btnNorth.addEventListener("click", () => {
+    state.hemisphere = "north";
+    state.headingDeg = 0;
+    headingSlider.value = "0";
+    btnNorth.classList.add("active");
+    btnSouth.classList.remove("active");
+    applyPreset(state.activePreset || "right");
+  });
+
+  btnSouth.addEventListener("click", () => {
+    state.hemisphere = "south";
+    state.headingDeg = 180;
+    headingSlider.value = "180";
+    btnSouth.classList.add("active");
+    btnNorth.classList.remove("active");
+    applyPreset(state.activePreset || "left");
+  });
+
+  playPauseBtn.addEventListener("click", () => {
+    if (!state.playing && state.progress >= 0.995) {
+      state.progress = -1;
+      progressSlider.value = "-1";
+    }
+    state.playing = !state.playing;
+    playPauseBtn.textContent = state.playing ? "⏸ 一時停止" : "▶ 再生";
+  });
+
+  resetBtn.addEventListener("click", () => {
+    state.playing = false;
+    state.progress = -0.9;
+    progressSlider.value = "-0.9";
+    playPauseBtn.textContent = "▶ 再生";
+  });
+
+  progressSlider.addEventListener("input", () => {
+    state.progress = parseFloat(progressSlider.value);
+    state.playing = false;
+    playPauseBtn.textContent = "▶ 再生";
+  });
+
+  presetLeft.addEventListener("click", () => applyPreset("left"));
+  presetCenter.addEventListener("click", () => applyPreset("center"));
+  presetRight.addEventListener("click", () => applyPreset("right"));
+
+  document.querySelectorAll("[data-heading]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.headingDeg = parseInt(btn.getAttribute("data-heading"), 10);
+      headingSlider.value = String(state.headingDeg);
+      if (state.activePreset) applyPreset(state.activePreset);
+    });
+  });
+
+  headingSlider.addEventListener("input", () => {
+    state.headingDeg = parseInt(headingSlider.value, 10);
+    if (state.activePreset) applyPreset(state.activePreset);
+  });
+
+  speedSlider.addEventListener("input", () => {
+    state.typhoonSpeedKmh = parseInt(speedSlider.value, 10);
+  });
+
+  inflowSlider.addEventListener("input", () => {
+    state.inflowDeg = parseInt(inflowSlider.value, 10);
+  });
+
+  chkSemicircle.addEventListener("change", () => (state.showSemicircle = chkSemicircle.checked));
+  chkParticles.addEventListener("change", () => (state.showParticles = chkParticles.checked));
+  chkVectorDecomp.addEventListener("change", () => (state.showVectorDecomp = chkVectorDecomp.checked));
+  chkWindFrom.addEventListener("change", () => (state.showWindFrom = chkWindFrom.checked));
+  chkGridVectors.addEventListener("change", () => (state.showGridVectors = chkGridVectors.checked));
+
+  // マップ上で観測地点をドラッグ
+  function handleSimPointerDown(e) {
+    const rect = simCanvas.getBoundingClientRect();
+    const g = canvasToGeo(e.clientX, e.clientY, rect);
+    const dist = Math.hypot(g.e - state.obs.e, g.n - state.obs.n);
+    if (dist < 42) {
+      state.draggingObs = true;
+      simCanvas.setPointerCapture(e.pointerId);
+      simCanvas.style.cursor = "grabbing";
+    } else {
+      // クリックした位置へ即移動も可能にする
+      state.obs = g;
+      clearPresetHighlight();
+      state.draggingObs = true;
+      simCanvas.setPointerCapture(e.pointerId);
+      simCanvas.style.cursor = "grabbing";
+    }
+  }
+
+  function handleSimPointerMove(e) {
+    const rect = simCanvas.getBoundingClientRect();
+    const g = canvasToGeo(e.clientX, e.clientY, rect);
+    if (state.draggingObs) {
+      state.obs = g;
+      clearPresetHighlight();
+    } else {
+      const dist = Math.hypot(g.e - state.obs.e, g.n - state.obs.n);
+      simCanvas.style.cursor = dist < 34 ? "grab" : "crosshair";
+    }
+  }
+
+  function handleSimPointerUp(e) {
+    if (state.draggingObs) {
+      state.draggingObs = false;
+      simCanvas.style.cursor = "grab";
+      if (simCanvas.hasPointerCapture(e.pointerId)) {
+        simCanvas.releasePointerCapture(e.pointerId);
+      }
+    }
+  }
+
+  simCanvas.addEventListener("pointerdown", handleSimPointerDown);
+  simCanvas.addEventListener("pointermove", handleSimPointerMove);
+  simCanvas.addEventListener("pointerup", handleSimPointerUp);
+  simCanvas.addEventListener("pointercancel", handleSimPointerUp);
+
+  // グラフクリック／ドラッグでタイムシーク
+  function seekFromGraph(clientX) {
+    const rect = graphCanvas.getBoundingClientRect();
+    const padL = 40;
+    const padR = 44;
+    const rel = (clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR);
+    state.progress = Math.max(-1, Math.min(1, rel * 2 - 1));
+    progressSlider.value = state.progress.toFixed(3);
+    state.playing = false;
+    playPauseBtn.textContent = "▶ 再生";
+  }
+
+  graphCanvas.addEventListener("pointerdown", (e) => {
+    state.draggingGraph = true;
+    graphCanvas.setPointerCapture(e.pointerId);
+    seekFromGraph(e.clientX);
+  });
+  graphCanvas.addEventListener("pointermove", (e) => {
+    if (state.draggingGraph) seekFromGraph(e.clientX);
+  });
+  graphCanvas.addEventListener("pointerup", (e) => {
+    state.draggingGraph = false;
+    if (graphCanvas.hasPointerCapture(e.pointerId)) {
+      graphCanvas.releasePointerCapture(e.pointerId);
+    }
+  });
+
+  // キーボード操作（授業中のプロジェクター操作に便利）
+  window.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      playPauseBtn.click();
+    } else if (e.code === "ArrowRight") {
+      state.playing = false;
+      playPauseBtn.textContent = "▶ 再生";
+      state.progress = Math.min(1, state.progress + 0.04);
+      progressSlider.value = state.progress.toFixed(3);
+    } else if (e.code === "ArrowLeft") {
+      state.playing = false;
+      playPauseBtn.textContent = "▶ 再生";
+      state.progress = Math.max(-1, state.progress - 0.04);
+      progressSlider.value = state.progress.toFixed(3);
+    }
+  });
+
+  // ====== メインループ ======
+  let lastTime = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (state.playing) {
+      state.progress += dt * 0.22;
+      if (state.progress >= 1) {
+        state.progress = 1;
+        state.playing = false;
+        playPauseBtn.textContent = "▶ 再生";
+      }
+      progressSlider.value = state.progress.toFixed(3);
+    }
+
+    const currentField = computeFieldAt(state.obs.e, state.obs.n, state.progress);
+    const trajectory = computeTrajectoryProfile(110);
+
+    drawSimMap(dt);
+    drawCompass(currentField, trajectory);
+    drawGraph(trajectory);
+    updateUI(currentField, trajectory);
+
+    requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
